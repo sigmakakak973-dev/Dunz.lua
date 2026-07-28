@@ -134,7 +134,7 @@ if player.Character then
     applySpeed(player.Character)
 end
 
--- ==============[ TAB 2 : ESP (KILLER & SURVIVOR) ]==============
+-- ==============[ TAB 2 : ESP (DIPERBAIKI & PRESISI) ]==============
 local ESPTab = Window:CreateTab("ESP", "eye")
 
 local espEnabled = false
@@ -156,27 +156,25 @@ local espSettings = {
 local espObjects = {}
 
 local function createDrawing(type, props)
-    local ok, drawing = pcall(function()
-        return Drawing.new(type)
-    end)
-    if ok and drawing then
-        for k, v in pairs(props) do
-            drawing[k] = v
-        end
-        return drawing
+    local drawing = Drawing.new(type)
+    for k, v in pairs(props) do
+        drawing[k] = v
     end
-    return nil
+    return drawing
 end
 
+-- Deteksi role secara luas (leaderstats, item, nama)
 local function detectRole(targetPlayer)
     local leaderstats = targetPlayer:FindFirstChild("leaderstats")
     if leaderstats then
+        -- Cari StringValue "Role", "Team", "Job"
         local roleStat = leaderstats:FindFirstChild("Role") or leaderstats:FindFirstChild("Team") or leaderstats:FindFirstChild("Job")
         if roleStat and roleStat:IsA("StringValue") then
             local val = roleStat.Value:lower()
             if val:find("killer") then return "Killer" end
             if val:find("survivor") then return "Survivor" end
         end
+        -- Cek stat bernama "Killer" atau "Survivor" (NumberValue/Bool)
         for _, stat in ipairs(leaderstats:GetChildren()) do
             local name = stat.Name:lower()
             if name == "killer" or name:find("killer") then return "Killer" end
@@ -184,6 +182,7 @@ local function detectRole(targetPlayer)
         end
     end
 
+    -- Atribut
     local roleAttr = targetPlayer:GetAttribute("Role") or targetPlayer:GetAttribute("Team")
     if roleAttr and type(roleAttr) == "string" then
         local val = roleAttr:lower()
@@ -191,8 +190,10 @@ local function detectRole(targetPlayer)
         if val:find("survivor") then return "Survivor" end
     end
 
+    -- Deteksi dari item di karakter
     local char = targetPlayer.Character
     if char then
+        -- Cari tool khas killer
         for _, tool in ipairs(char:GetChildren()) do
             if tool:IsA("Tool") then
                 local name = tool.Name:lower()
@@ -204,6 +205,7 @@ local function detectRole(targetPlayer)
                 end
             end
         end
+        -- Jika ada HumanoidRootPart, cek anak bernama "Weapon" (folder)
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if hrp then
             local weapon = hrp:FindFirstChild("Weapon") or hrp:FindFirstChild("Knife")
@@ -260,14 +262,15 @@ local function setupPlayerData(targetPlayer)
         data.RootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character.PrimaryPart
         data.HeadPart = character:FindFirstChild("Head")
         data.Humanoid = character:FindFirstChildOfClass("Humanoid")
+        -- Update role jika masih unknown
         if data.Role == "Unknown" then
             local newRole = detectRole(targetPlayer)
             if newRole ~= "Unknown" then
                 data.Role = newRole
                 local col = getESPColor(newRole)
-                if data.Box then data.Box.Color = col end
-                if data.Name then data.Name.Color = col end
-                if data.Tracer then data.Tracer.Color = col end
+                data.Box.Color = col
+                data.Name.Color = col
+                data.Tracer.Color = col
             end
         end
     end
@@ -311,6 +314,22 @@ local function cleanupPlayers()
     end
 end
 
+-- Perhitungan box yang presisi
+local function getAccurateBounds(rootPart, headPart, humanoid)
+    -- rootPart posisi = pusat tubuh dekat pinggul
+    -- headPart posisi = tengah kepala
+    -- Gunakan humanoid.HipHeight untuk jarak dari root ke kaki
+    local hipHeight = (humanoid and humanoid.HipHeight) or 3.2
+    local headSize = headPart.Size or Vector3.new(2,2,2)
+
+    -- Titik teratas: puncak kepala (headPos.Y + setengah tinggi kepala)
+    local top = headPart.Position + Vector3.new(0, headSize.Y/2, 0)
+    -- Titik terbawah: telapak kaki (rootPos.Y - hipHeight)
+    local bottom = rootPart.Position - Vector3.new(0, hipHeight, 0)
+
+    return top, bottom
+end
+
 local espLoop
 local function startESP()
     if espLoop then espLoop:Disconnect() end
@@ -318,13 +337,13 @@ local function startESP()
         cleanupPlayers()
         if not espEnabled then
             for _, data in pairs(espObjects) do
-                if data.BoxOutline then data.BoxOutline.Visible = false end
-                if data.Box then data.Box.Visible = false end
-                if data.Name then data.Name.Visible = false end
-                if data.Distance then data.Distance.Visible = false end
-                if data.HealthBar then data.HealthBar.Visible = false end
-                if data.HealthBg then data.HealthBg.Visible = false end
-                if data.Tracer then data.Tracer.Visible = false end
+                data.BoxOutline.Visible = false
+                data.Box.Visible = false
+                data.Name.Visible = false
+                data.Distance.Visible = false
+                data.HealthBar.Visible = false
+                data.HealthBg.Visible = false
+                data.Tracer.Visible = false
             end
             return
         end
@@ -333,16 +352,17 @@ local function startESP()
         for target, data in pairs(espObjects) do
             local char = target.Character
             if not char or not data.RootPart or not data.HeadPart then
-                if data.BoxOutline then data.BoxOutline.Visible = false end
-                if data.Box then data.Box.Visible = false end
-                if data.Name then data.Name.Visible = false end
-                if data.Distance then data.Distance.Visible = false end
-                if data.HealthBar then data.HealthBar.Visible = false end
-                if data.HealthBg then data.HealthBg.Visible = false end
-                if data.Tracer then data.Tracer.Visible = false end
+                data.BoxOutline.Visible = false
+                data.Box.Visible = false
+                data.Name.Visible = false
+                data.Distance.Visible = false
+                data.HealthBar.Visible = false
+                data.HealthBg.Visible = false
+                data.Tracer.Visible = false
                 continue
             end
 
+            -- Perbarui referensi jika part hilang
             if not data.RootPart.Parent then
                 data.RootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char.PrimaryPart
             end
@@ -352,23 +372,18 @@ local function startESP()
             if not data.RootPart or not data.HeadPart then continue end
 
             local rootPos = data.RootPart.Position
-            local headPos = data.HeadPart.Position
             local distance = (myPos - rootPos).Magnitude
             local screenPos, onScreen = camera:WorldToViewportPoint(rootPos)
 
             if distance > espSettings.DistanceLimit or not onScreen then
-                if data.BoxOutline then data.BoxOutline.Visible = false end
-                if data.Box then data.Box.Visible = false end
-                if data.Name then data.Name.Visible = false end
-                if data.Distance then data.Distance.Visible = false end
-                if data.HealthBar then data.HealthBar.Visible = false end
-                if data.HealthBg then data.HealthBg.Visible = false end
-                if data.Tracer then data.Tracer.Visible = false end
+                for _, d in pairs(data) do d.Visible = false end
                 continue
             end
 
-            local topWorld = headPos + Vector3.new(0, 2.0, 0)
-            local bottomWorld = rootPos - Vector3.new(0, 3.2, 0)
+            -- Dapatkan batas akurat
+            local humanoid = data.Humanoid or char:FindFirstChildOfClass("Humanoid")
+            local topWorld, bottomWorld = getAccurateBounds(data.RootPart, data.HeadPart, humanoid)
+
             local top = camera:WorldToViewportPoint(topWorld)
             local bottom = camera:WorldToViewportPoint(bottomWorld)
             local height = math.abs(bottom.Y - top.Y)
@@ -378,46 +393,51 @@ local function startESP()
             local boxCenterX = screenPos.X
             local boxCenterY = (bottom.Y + top.Y) / 2
 
-            if espSettings.Box and espSettings.Outline and data.BoxOutline then
+            -- Outline
+            if espSettings.Box and espSettings.Outline then
                 data.BoxOutline.Visible = true
                 local oW = width + 2 * espSettings.OutlineThickness
                 local oH = height + 2 * espSettings.OutlineThickness
                 data.BoxOutline.Size = Vector2.new(oW, oH)
                 data.BoxOutline.Position = Vector2.new(boxCenterX - oW/2, boxCenterY - oH/2)
-            elseif data.BoxOutline then
+            else
                 data.BoxOutline.Visible = false
             end
 
-            if espSettings.Box and data.Box then
+            -- Box utama
+            if espSettings.Box then
                 data.Box.Visible = true
                 data.Box.Size = Vector2.new(width, height)
                 data.Box.Position = Vector2.new(boxCenterX - width/2, boxCenterY - height/2)
-            elseif data.Box then
+            else
                 data.Box.Visible = false
             end
 
-            if espSettings.Name and data.Name then
+            -- Nama + role
+            if espSettings.Name then
                 data.Name.Visible = true
                 data.Name.Text = target.Name .. (data.Role ~= "Unknown" and " [" .. data.Role .. "]" or "")
                 data.Name.Position = Vector2.new(boxCenterX, boxCenterY - height/2 - 18)
-            elseif data.Name then
+            else
                 data.Name.Visible = false
             end
 
-            if espSettings.Distance and data.Distance then
+            -- Jarak
+            if espSettings.Distance then
                 data.Distance.Visible = true
                 data.Distance.Text = string.format("%.0f studs", distance)
                 data.Distance.Position = Vector2.new(boxCenterX, boxCenterY - height/2 - 35)
-            elseif data.Distance then
+            else
                 data.Distance.Visible = false
             end
 
-            if espSettings.Health and data.HealthBar and data.HealthBg then
-                local humanoid = data.Humanoid or char:FindFirstChildOfClass("Humanoid")
+            -- Health bar
+            if espSettings.Health then
                 local health, maxHealth = nil, nil
                 if humanoid and humanoid.MaxHealth > 0 then
                     health, maxHealth = humanoid.Health, humanoid.MaxHealth
                 else
+                    -- fallback ke leaderstats
                     local leaderstats = target:FindFirstChild("leaderstats")
                     if leaderstats then
                         local hs = leaderstats:FindFirstChild("Health") or leaderstats:FindFirstChild("HP")
@@ -443,15 +463,16 @@ local function startESP()
                     data.HealthBar.Visible = false
                 end
             else
-                if data.HealthBg then data.HealthBg.Visible = false end
-                if data.HealthBar then data.HealthBar.Visible = false end
+                data.HealthBg.Visible = false
+                data.HealthBar.Visible = false
             end
 
-            if espSettings.Tracer and data.Tracer then
+            -- Tracer
+            if espSettings.Tracer then
                 data.Tracer.Visible = true
                 data.Tracer.From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
                 data.Tracer.To = Vector2.new(boxCenterX, boxCenterY + height/2)
-            elseif data.Tracer then
+            else
                 data.Tracer.Visible = false
             end
         end
@@ -464,13 +485,13 @@ local function stopESP()
         espLoop = nil
     end
     for _, data in pairs(espObjects) do
-        if data.BoxOutline then data.BoxOutline.Visible = false end
-        if data.Box then data.Box.Visible = false end
-        if data.Name then data.Name.Visible = false end
-        if data.Distance then data.Distance.Visible = false end
-        if data.HealthBar then data.HealthBar.Visible = false end
-        if data.HealthBg then data.HealthBg.Visible = false end
-        if data.Tracer then data.Tracer.Visible = false end
+        data.BoxOutline.Visible = false
+        data.Box.Visible = false
+        data.Name.Visible = false
+        data.Distance.Visible = false
+        data.HealthBar.Visible = false
+        data.HealthBg.Visible = false
+        data.Tracer.Visible = false
     end
 end
 
@@ -501,78 +522,45 @@ ESPTab:CreateSlider({
     Callback = function(Value) espSettings.DistanceLimit = Value end
 })
 
--- ==============[ TAB 3 : SPIN (PUTARAN TANPA HENTI) ]==============
+-- ==============[ TAB 3 : SPIN (BERPUTAR CEPAT) ]==============
+-- Menggunakan metode CFrame langsung (terbukti berhasil)
 local SpinTab = Window:CreateTab("Spin", "star")
 
 local spinEnabled = false
-local spinSpeed = 200
-local spinBodyGyro = nil
+local spinSpeed = 1000 -- derajat per detik (semakin besar semakin kencang)
+local spinAngle = 0
 local spinConnection = nil
-
-local function disableAutoRotate(character)
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if humanoid then
-        humanoid.AutoRotate = false
-    end
-end
-
-local function enableAutoRotate(character)
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if humanoid then
-        humanoid.AutoRotate = true
-    end
-end
 
 local function startSpin()
     if spinConnection then
         spinConnection:Disconnect()
         spinConnection = nil
     end
-    if spinBodyGyro then
-        spinBodyGyro:Destroy()
-        spinBodyGyro = nil
-    end
 
     local char = player.Character
     if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    local rootPart = char:HumanoidRootPart
+    local root = char:HumanoidRootPart
 
-    disableAutoRotate(char)
-
-    local bodyGyro = Instance.new("BodyGyro")
-    bodyGyro.MaxTorque = Vector3.new(0, 400000, 0)
-    bodyGyro.P = 10000
-    bodyGyro.CFrame = rootPart.CFrame
-    bodyGyro.Parent = rootPart
-    spinBodyGyro = bodyGyro
-
-    local accumulatedAngle = 0
+    -- Matikan AutoRotate bawaan
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then hum.AutoRotate = false end
 
     spinConnection = runService.RenderStepped:Connect(function(deltaTime)
         if not spinEnabled then
             spinConnection:Disconnect()
             spinConnection = nil
-            if spinBodyGyro then
-                spinBodyGyro:Destroy()
-                spinBodyGyro = nil
-            end
-            enableAutoRotate(char)
+            if hum then hum.AutoRotate = true end
             return
         end
-        if not player.Character or not rootPart or not rootPart.Parent then
+        if not root or not root.Parent then
             spinEnabled = false
             spinConnection:Disconnect()
             spinConnection = nil
-            if spinBodyGyro then
-                spinBodyGyro:Destroy()
-                spinBodyGyro = nil
-            end
+            if hum then hum.AutoRotate = true end
             return
         end
-
-        accumulatedAngle = accumulatedAngle + math.rad(spinSpeed * deltaTime)
-        local newCFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, accumulatedAngle, 0)
-        spinBodyGyro.CFrame = newCFrame
+        spinAngle = spinAngle + math.rad(spinSpeed * deltaTime)
+        root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
     end)
 end
 
@@ -582,18 +570,15 @@ local function stopSpin()
         spinConnection:Disconnect()
         spinConnection = nil
     end
-    if spinBodyGyro then
-        spinBodyGyro:Destroy()
-        spinBodyGyro = nil
-    end
     local char = player.Character
     if char then
-        enableAutoRotate(char)
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.AutoRotate = true end
     end
 end
 
 SpinTab:CreateToggle({
-    Name = "Enable Spin (Berputar terus)",
+    Name = "Enable Spin (Berputar Kencang)",
     CurrentValue = false,
     Callback = function(Value)
         spinEnabled = Value
@@ -607,15 +592,15 @@ SpinTab:CreateToggle({
 
 SpinTab:CreateSlider({
     Name = "Spin Speed (deg/s)",
-    Range = {50, 1000},
-    Increment = 10,
+    Range = {50, 3000},
+    Increment = 50,
     CurrentValue = spinSpeed,
     Callback = function(Value)
         spinSpeed = Value
     end
 })
 
-player.CharacterAdded:Connect(function(character)
+player.CharacterAdded:Connect(function()
     if spinEnabled then
         stopSpin()
         task.wait(0.3)
@@ -624,3 +609,5 @@ player.CharacterAdded:Connect(function(character)
         end
     end
 end)
+
+print("✅ DUNZPRIME Tools aktif! Speed, ESP (presisi), dan Spin siap.")
