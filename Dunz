@@ -8,6 +8,9 @@ local Window = Rayfield:CreateWindow({
     KeySystem = false
 })
 
+-- Simpan Window ke global agar bisa diakses script Spin
+getgenv().DUNZPRIME_Window = Window
+
 -- =====[ GANTI WATERMARK RAYFIELD -> DUNZPRIME ]=====
 task.wait(0.8)
 pcall(function()
@@ -134,7 +137,7 @@ if player.Character then
     applySpeed(player.Character)
 end
 
--- ==============[ TAB 2 : ESP (DIPERBAIKI & PRESISI) ]==============
+-- ==============[ TAB 2 : ESP (PRESISI) ]==============
 local ESPTab = Window:CreateTab("ESP", "eye")
 
 local espEnabled = false
@@ -163,18 +166,15 @@ local function createDrawing(type, props)
     return drawing
 end
 
--- Deteksi role secara luas (leaderstats, item, nama)
 local function detectRole(targetPlayer)
     local leaderstats = targetPlayer:FindFirstChild("leaderstats")
     if leaderstats then
-        -- Cari StringValue "Role", "Team", "Job"
         local roleStat = leaderstats:FindFirstChild("Role") or leaderstats:FindFirstChild("Team") or leaderstats:FindFirstChild("Job")
         if roleStat and roleStat:IsA("StringValue") then
             local val = roleStat.Value:lower()
             if val:find("killer") then return "Killer" end
             if val:find("survivor") then return "Survivor" end
         end
-        -- Cek stat bernama "Killer" atau "Survivor" (NumberValue/Bool)
         for _, stat in ipairs(leaderstats:GetChildren()) do
             local name = stat.Name:lower()
             if name == "killer" or name:find("killer") then return "Killer" end
@@ -182,7 +182,6 @@ local function detectRole(targetPlayer)
         end
     end
 
-    -- Atribut
     local roleAttr = targetPlayer:GetAttribute("Role") or targetPlayer:GetAttribute("Team")
     if roleAttr and type(roleAttr) == "string" then
         local val = roleAttr:lower()
@@ -190,10 +189,8 @@ local function detectRole(targetPlayer)
         if val:find("survivor") then return "Survivor" end
     end
 
-    -- Deteksi dari item di karakter
     local char = targetPlayer.Character
     if char then
-        -- Cari tool khas killer
         for _, tool in ipairs(char:GetChildren()) do
             if tool:IsA("Tool") then
                 local name = tool.Name:lower()
@@ -205,14 +202,12 @@ local function detectRole(targetPlayer)
                 end
             end
         end
-        -- Jika ada HumanoidRootPart, cek anak bernama "Weapon" (folder)
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if hrp then
             local weapon = hrp:FindFirstChild("Weapon") or hrp:FindFirstChild("Knife")
             if weapon then return "Killer" end
         end
     end
-
     return "Unknown"
 end
 
@@ -262,7 +257,6 @@ local function setupPlayerData(targetPlayer)
         data.RootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character.PrimaryPart
         data.HeadPart = character:FindFirstChild("Head")
         data.Humanoid = character:FindFirstChildOfClass("Humanoid")
-        -- Update role jika masih unknown
         if data.Role == "Unknown" then
             local newRole = detectRole(targetPlayer)
             if newRole ~= "Unknown" then
@@ -314,19 +308,11 @@ local function cleanupPlayers()
     end
 end
 
--- Perhitungan box yang presisi
 local function getAccurateBounds(rootPart, headPart, humanoid)
-    -- rootPart posisi = pusat tubuh dekat pinggul
-    -- headPart posisi = tengah kepala
-    -- Gunakan humanoid.HipHeight untuk jarak dari root ke kaki
     local hipHeight = (humanoid and humanoid.HipHeight) or 3.2
     local headSize = headPart.Size or Vector3.new(2,2,2)
-
-    -- Titik teratas: puncak kepala (headPos.Y + setengah tinggi kepala)
     local top = headPart.Position + Vector3.new(0, headSize.Y/2, 0)
-    -- Titik terbawah: telapak kaki (rootPos.Y - hipHeight)
     local bottom = rootPart.Position - Vector3.new(0, hipHeight, 0)
-
     return top, bottom
 end
 
@@ -362,7 +348,6 @@ local function startESP()
                 continue
             end
 
-            -- Perbarui referensi jika part hilang
             if not data.RootPart.Parent then
                 data.RootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char.PrimaryPart
             end
@@ -380,7 +365,6 @@ local function startESP()
                 continue
             end
 
-            -- Dapatkan batas akurat
             local humanoid = data.Humanoid or char:FindFirstChildOfClass("Humanoid")
             local topWorld, bottomWorld = getAccurateBounds(data.RootPart, data.HeadPart, humanoid)
 
@@ -393,7 +377,6 @@ local function startESP()
             local boxCenterX = screenPos.X
             local boxCenterY = (bottom.Y + top.Y) / 2
 
-            -- Outline
             if espSettings.Box and espSettings.Outline then
                 data.BoxOutline.Visible = true
                 local oW = width + 2 * espSettings.OutlineThickness
@@ -404,7 +387,6 @@ local function startESP()
                 data.BoxOutline.Visible = false
             end
 
-            -- Box utama
             if espSettings.Box then
                 data.Box.Visible = true
                 data.Box.Size = Vector2.new(width, height)
@@ -413,7 +395,6 @@ local function startESP()
                 data.Box.Visible = false
             end
 
-            -- Nama + role
             if espSettings.Name then
                 data.Name.Visible = true
                 data.Name.Text = target.Name .. (data.Role ~= "Unknown" and " [" .. data.Role .. "]" or "")
@@ -422,7 +403,6 @@ local function startESP()
                 data.Name.Visible = false
             end
 
-            -- Jarak
             if espSettings.Distance then
                 data.Distance.Visible = true
                 data.Distance.Text = string.format("%.0f studs", distance)
@@ -431,13 +411,11 @@ local function startESP()
                 data.Distance.Visible = false
             end
 
-            -- Health bar
             if espSettings.Health then
                 local health, maxHealth = nil, nil
                 if humanoid and humanoid.MaxHealth > 0 then
                     health, maxHealth = humanoid.Health, humanoid.MaxHealth
                 else
-                    -- fallback ke leaderstats
                     local leaderstats = target:FindFirstChild("leaderstats")
                     if leaderstats then
                         local hs = leaderstats:FindFirstChild("Health") or leaderstats:FindFirstChild("HP")
@@ -467,7 +445,6 @@ local function startESP()
                 data.HealthBar.Visible = false
             end
 
-            -- Tracer
             if espSettings.Tracer then
                 data.Tracer.Visible = true
                 data.Tracer.From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
@@ -522,92 +499,4 @@ ESPTab:CreateSlider({
     Callback = function(Value) espSettings.DistanceLimit = Value end
 })
 
--- ==============[ TAB 3 : SPIN (BERPUTAR CEPAT) ]==============
--- Menggunakan metode CFrame langsung (terbukti berhasil)
-local SpinTab = Window:CreateTab("Spin", "star")
-
-local spinEnabled = false
-local spinSpeed = 1000 -- derajat per detik (semakin besar semakin kencang)
-local spinAngle = 0
-local spinConnection = nil
-
-local function startSpin()
-    if spinConnection then
-        spinConnection:Disconnect()
-        spinConnection = nil
-    end
-
-    local char = player.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    local root = char:HumanoidRootPart
-
-    -- Matikan AutoRotate bawaan
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum then hum.AutoRotate = false end
-
-    spinConnection = runService.RenderStepped:Connect(function(deltaTime)
-        if not spinEnabled then
-            spinConnection:Disconnect()
-            spinConnection = nil
-            if hum then hum.AutoRotate = true end
-            return
-        end
-        if not root or not root.Parent then
-            spinEnabled = false
-            spinConnection:Disconnect()
-            spinConnection = nil
-            if hum then hum.AutoRotate = true end
-            return
-        end
-        spinAngle = spinAngle + math.rad(spinSpeed * deltaTime)
-        root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
-    end)
-end
-
-local function stopSpin()
-    spinEnabled = false
-    if spinConnection then
-        spinConnection:Disconnect()
-        spinConnection = nil
-    end
-    local char = player.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then hum.AutoRotate = true end
-    end
-end
-
-SpinTab:CreateToggle({
-    Name = "Enable Spin (Berputar Kencang)",
-    CurrentValue = false,
-    Callback = function(Value)
-        spinEnabled = Value
-        if Value then
-            startSpin()
-        else
-            stopSpin()
-        end
-    end
-})
-
-SpinTab:CreateSlider({
-    Name = "Spin Speed (deg/s)",
-    Range = {50, 3000},
-    Increment = 50,
-    CurrentValue = spinSpeed,
-    Callback = function(Value)
-        spinSpeed = Value
-    end
-})
-
-player.CharacterAdded:Connect(function()
-    if spinEnabled then
-        stopSpin()
-        task.wait(0.3)
-        if spinEnabled then
-            startSpin()
-        end
-    end
-end)
-
-print("✅ DUNZPRIME Tools aktif! Speed, ESP (presisi), dan Spin siap.")
+print("✅ DUNZPRIME Base (Speed + ESP) loaded!")
