@@ -1,0 +1,626 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "DUNZPRIME",
+    LoadingTitle = "DUNZPRIME TOOLS",
+    LoadingSubtitle = "by Shadow GPT v5",
+    ConfigurationSaving = { Enabled = false },
+    KeySystem = false
+})
+
+-- =====[ GANTI WATERMARK RAYFIELD -> DUNZPRIME ]=====
+task.wait(0.8)
+pcall(function()
+    local gui = game:GetService("CoreGui"):FindFirstChild("Rayfield")
+    if gui then
+        for _, obj in ipairs(gui:GetDescendants()) do
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                if (obj.Text or ""):lower():find("rayfield") then
+                    obj.Text = "DUNZPRIME"
+                end
+            end
+            if obj.Name == "Watermark" or obj.Name:lower():find("watermark") then
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                    obj.Text = "DUNZPRIME"
+                end
+            end
+        end
+    end
+end)
+
+-- =====[ CUSTOM THEME - MERAH HITAM ]=====
+task.wait(0.3)
+pcall(function()
+    local gui = game:GetService("CoreGui"):FindFirstChild("Rayfield")
+    if gui then
+        for _, obj in ipairs(gui:GetDescendants()) do
+            if obj:IsA("Frame") or obj:IsA("ScrollingFrame") then
+                obj.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+            end
+            if obj:IsA("TextButton") then
+                obj.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+                obj.TextColor3 = Color3.fromRGB(255, 255, 255)
+                obj.BorderSizePixel = 0
+            end
+            if obj:IsA("TextLabel") then
+                obj.TextColor3 = Color3.fromRGB(220, 220, 220)
+            end
+            if obj:IsA("ImageButton") and obj.Parent and obj.Parent:FindFirstChild("Toggle") then
+                obj.ImageColor3 = Color3.fromRGB(180, 0, 0)
+            end
+            if obj:IsA("Frame") and obj.Name == "Fill" then
+                obj.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+            end
+            if obj:IsA("Frame") and obj.Name == "TabBar" then
+                obj.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
+            end
+        end
+    end
+end)
+
+-- =====[ SERVICE ]=====
+local player = game:GetService("Players").LocalPlayer
+local runService = game:GetService("RunService")
+local workspace = game:GetService("Workspace")
+local camera = workspace.CurrentCamera
+
+-- ==============[ TAB 1 : SPEED HACK ]==============
+local SpeedTab = Window:CreateTab("Speed", "bolt")
+
+local speedEnabled = false
+local speedValue = 200
+local connections = {}
+
+local function clearSpeedConnections(character)
+    if connections[character] then
+        for _, conn in ipairs(connections[character]) do
+            conn:Disconnect()
+        end
+        connections[character] = nil
+    end
+end
+
+local function applySpeed(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        clearSpeedConnections(character)
+        if speedEnabled then
+            local conn = runService.RenderStepped:Connect(function()
+                if character and character.Parent and humanoid and humanoid.Parent then
+                    humanoid.WalkSpeed = speedValue
+                else
+                    clearSpeedConnections(character)
+                end
+            end)
+            if not connections[character] then
+                connections[character] = {}
+            end
+            table.insert(connections[character], conn)
+        else
+            humanoid.WalkSpeed = 16
+        end
+    end
+end
+
+SpeedTab:CreateToggle({
+    Name = "Enable Speed Hack",
+    CurrentValue = false,
+    Callback = function(Value)
+        speedEnabled = Value
+        if player.Character then
+            applySpeed(player.Character)
+        end
+    end
+})
+
+SpeedTab:CreateSlider({
+    Name = "Speed (16 - 1000)",
+    Range = {16, 1000},
+    Increment = 10,
+    CurrentValue = speedValue,
+    Callback = function(Value)
+        speedValue = Value
+        if speedEnabled and player.Character then
+            applySpeed(player.Character)
+        end
+    end
+})
+
+player.CharacterAdded:Connect(function(character)
+    task.wait(0.2)
+    applySpeed(character)
+end)
+if player.Character then
+    applySpeed(player.Character)
+end
+
+-- ==============[ TAB 2 : ESP (KILLER & SURVIVOR) ]==============
+local ESPTab = Window:CreateTab("ESP", "eye")
+
+local espEnabled = false
+local espSettings = {
+    Box = true,
+    Outline = true,
+    Name = true,
+    Distance = true,
+    Health = true,
+    Tracer = true,
+    ColorKiller = Color3.fromRGB(255, 30, 30),
+    ColorSurvivor = Color3.fromRGB(30, 144, 255),
+    ColorUnknown = Color3.fromRGB(200, 200, 200),
+    OutlineColor = Color3.new(0,0,0),
+    OutlineThickness = 2,
+    DistanceLimit = 1000
+}
+
+local espObjects = {}
+
+local function createDrawing(type, props)
+    local ok, drawing = pcall(function()
+        return Drawing.new(type)
+    end)
+    if ok and drawing then
+        for k, v in pairs(props) do
+            drawing[k] = v
+        end
+        return drawing
+    end
+    return nil
+end
+
+local function detectRole(targetPlayer)
+    local leaderstats = targetPlayer:FindFirstChild("leaderstats")
+    if leaderstats then
+        local roleStat = leaderstats:FindFirstChild("Role") or leaderstats:FindFirstChild("Team") or leaderstats:FindFirstChild("Job")
+        if roleStat and roleStat:IsA("StringValue") then
+            local val = roleStat.Value:lower()
+            if val:find("killer") then return "Killer" end
+            if val:find("survivor") then return "Survivor" end
+        end
+        for _, stat in ipairs(leaderstats:GetChildren()) do
+            local name = stat.Name:lower()
+            if name == "killer" or name:find("killer") then return "Killer" end
+            if name == "survivor" or name:find("survivor") then return "Survivor" end
+        end
+    end
+
+    local roleAttr = targetPlayer:GetAttribute("Role") or targetPlayer:GetAttribute("Team")
+    if roleAttr and type(roleAttr) == "string" then
+        local val = roleAttr:lower()
+        if val:find("killer") then return "Killer" end
+        if val:find("survivor") then return "Survivor" end
+    end
+
+    local char = targetPlayer.Character
+    if char then
+        for _, tool in ipairs(char:GetChildren()) do
+            if tool:IsA("Tool") then
+                local name = tool.Name:lower()
+                if name:find("knife") or name:find("machete") or name:find("cleaver") or name:find("weapon") then
+                    return "Killer"
+                end
+                if name:find("flashlight") or name:find("tool") then
+                    return "Survivor"
+                end
+            end
+        end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local weapon = hrp:FindFirstChild("Weapon") or hrp:FindFirstChild("Knife")
+            if weapon then return "Killer" end
+        end
+    end
+
+    return "Unknown"
+end
+
+local function getESPColor(role)
+    if role == "Killer" then return espSettings.ColorKiller end
+    if role == "Survivor" then return espSettings.ColorSurvivor end
+    return espSettings.ColorUnknown
+end
+
+local function setupPlayerData(targetPlayer)
+    if espObjects[targetPlayer] then return end
+    local role = detectRole(targetPlayer)
+    local color = getESPColor(role)
+    local data = {
+        RootPart = nil,
+        HeadPart = nil,
+        Humanoid = nil,
+        Role = role,
+        BoxOutline = createDrawing("Square", {
+            Visible = false, Color = espSettings.OutlineColor,
+            Thickness = 1 + espSettings.OutlineThickness, Filled = false, Transparency = 1
+        }),
+        Box = createDrawing("Square", {
+            Visible = false, Color = color, Thickness = 1, Filled = false, Transparency = 1
+        }),
+        Name = createDrawing("Text", {
+            Visible = false, Color = color, Size = 14, Center = true, Outline = true, Transparency = 1
+        }),
+        Distance = createDrawing("Text", {
+            Visible = false, Color = Color3.new(1,1,1), Size = 12, Center = true, Outline = true, Transparency = 1
+        }),
+        HealthBar = createDrawing("Square", {
+            Visible = false, Color = Color3.new(0,1,0), Thickness = 1, Filled = true, Transparency = 1
+        }),
+        HealthBg = createDrawing("Square", {
+            Visible = false, Color = Color3.fromRGB(50,50,50), Thickness = 1, Filled = true, Transparency = 1
+        }),
+        Tracer = createDrawing("Line", {
+            Visible = false, Color = color, Thickness = 1, Transparency = 1
+        }),
+    }
+    espObjects[targetPlayer] = data
+
+    local function updateCharacterReferences(character)
+        if not character then return end
+        task.wait(0.2)
+        data.RootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character.PrimaryPart
+        data.HeadPart = character:FindFirstChild("Head")
+        data.Humanoid = character:FindFirstChildOfClass("Humanoid")
+        if data.Role == "Unknown" then
+            local newRole = detectRole(targetPlayer)
+            if newRole ~= "Unknown" then
+                data.Role = newRole
+                local col = getESPColor(newRole)
+                if data.Box then data.Box.Color = col end
+                if data.Name then data.Name.Color = col end
+                if data.Tracer then data.Tracer.Color = col end
+            end
+        end
+    end
+
+    if targetPlayer.Character then
+        updateCharacterReferences(targetPlayer.Character)
+    end
+    targetPlayer.CharacterAdded:Connect(updateCharacterReferences)
+
+    targetPlayer.AncestryChanged:Connect(function()
+        if not targetPlayer.Parent then
+            if espObjects[targetPlayer] then
+                for _, d in pairs(espObjects[targetPlayer]) do
+                    if type(d) == "table" and d.Remove then d:Remove() end
+                end
+                espObjects[targetPlayer] = nil
+            end
+        end
+    end)
+end
+
+for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+    if p ~= player then
+        setupPlayerData(p)
+    end
+end
+game:GetService("Players").PlayerAdded:Connect(function(p)
+    if p ~= player then
+        setupPlayerData(p)
+    end
+end)
+
+local function cleanupPlayers()
+    for p, data in pairs(espObjects) do
+        if not p.Parent then
+            for _, d in pairs(data) do
+                if type(d) == "table" and d.Remove then d:Remove() end
+            end
+            espObjects[p] = nil
+        end
+    end
+end
+
+local espLoop
+local function startESP()
+    if espLoop then espLoop:Disconnect() end
+    espLoop = runService.RenderStepped:Connect(function()
+        cleanupPlayers()
+        if not espEnabled then
+            for _, data in pairs(espObjects) do
+                if data.BoxOutline then data.BoxOutline.Visible = false end
+                if data.Box then data.Box.Visible = false end
+                if data.Name then data.Name.Visible = false end
+                if data.Distance then data.Distance.Visible = false end
+                if data.HealthBar then data.HealthBar.Visible = false end
+                if data.HealthBg then data.HealthBg.Visible = false end
+                if data.Tracer then data.Tracer.Visible = false end
+            end
+            return
+        end
+
+        local myPos = camera.CFrame.Position
+        for target, data in pairs(espObjects) do
+            local char = target.Character
+            if not char or not data.RootPart or not data.HeadPart then
+                if data.BoxOutline then data.BoxOutline.Visible = false end
+                if data.Box then data.Box.Visible = false end
+                if data.Name then data.Name.Visible = false end
+                if data.Distance then data.Distance.Visible = false end
+                if data.HealthBar then data.HealthBar.Visible = false end
+                if data.HealthBg then data.HealthBg.Visible = false end
+                if data.Tracer then data.Tracer.Visible = false end
+                continue
+            end
+
+            if not data.RootPart.Parent then
+                data.RootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char.PrimaryPart
+            end
+            if not data.HeadPart.Parent then
+                data.HeadPart = char:FindFirstChild("Head")
+            end
+            if not data.RootPart or not data.HeadPart then continue end
+
+            local rootPos = data.RootPart.Position
+            local headPos = data.HeadPart.Position
+            local distance = (myPos - rootPos).Magnitude
+            local screenPos, onScreen = camera:WorldToViewportPoint(rootPos)
+
+            if distance > espSettings.DistanceLimit or not onScreen then
+                if data.BoxOutline then data.BoxOutline.Visible = false end
+                if data.Box then data.Box.Visible = false end
+                if data.Name then data.Name.Visible = false end
+                if data.Distance then data.Distance.Visible = false end
+                if data.HealthBar then data.HealthBar.Visible = false end
+                if data.HealthBg then data.HealthBg.Visible = false end
+                if data.Tracer then data.Tracer.Visible = false end
+                continue
+            end
+
+            local topWorld = headPos + Vector3.new(0, 2.0, 0)
+            local bottomWorld = rootPos - Vector3.new(0, 3.2, 0)
+            local top = camera:WorldToViewportPoint(topWorld)
+            local bottom = camera:WorldToViewportPoint(bottomWorld)
+            local height = math.abs(bottom.Y - top.Y)
+            if height < 1 then height = 50 end
+            local width = height * 0.65
+
+            local boxCenterX = screenPos.X
+            local boxCenterY = (bottom.Y + top.Y) / 2
+
+            if espSettings.Box and espSettings.Outline and data.BoxOutline then
+                data.BoxOutline.Visible = true
+                local oW = width + 2 * espSettings.OutlineThickness
+                local oH = height + 2 * espSettings.OutlineThickness
+                data.BoxOutline.Size = Vector2.new(oW, oH)
+                data.BoxOutline.Position = Vector2.new(boxCenterX - oW/2, boxCenterY - oH/2)
+            elseif data.BoxOutline then
+                data.BoxOutline.Visible = false
+            end
+
+            if espSettings.Box and data.Box then
+                data.Box.Visible = true
+                data.Box.Size = Vector2.new(width, height)
+                data.Box.Position = Vector2.new(boxCenterX - width/2, boxCenterY - height/2)
+            elseif data.Box then
+                data.Box.Visible = false
+            end
+
+            if espSettings.Name and data.Name then
+                data.Name.Visible = true
+                data.Name.Text = target.Name .. (data.Role ~= "Unknown" and " [" .. data.Role .. "]" or "")
+                data.Name.Position = Vector2.new(boxCenterX, boxCenterY - height/2 - 18)
+            elseif data.Name then
+                data.Name.Visible = false
+            end
+
+            if espSettings.Distance and data.Distance then
+                data.Distance.Visible = true
+                data.Distance.Text = string.format("%.0f studs", distance)
+                data.Distance.Position = Vector2.new(boxCenterX, boxCenterY - height/2 - 35)
+            elseif data.Distance then
+                data.Distance.Visible = false
+            end
+
+            if espSettings.Health and data.HealthBar and data.HealthBg then
+                local humanoid = data.Humanoid or char:FindFirstChildOfClass("Humanoid")
+                local health, maxHealth = nil, nil
+                if humanoid and humanoid.MaxHealth > 0 then
+                    health, maxHealth = humanoid.Health, humanoid.MaxHealth
+                else
+                    local leaderstats = target:FindFirstChild("leaderstats")
+                    if leaderstats then
+                        local hs = leaderstats:FindFirstChild("Health") or leaderstats:FindFirstChild("HP")
+                        local mh = leaderstats:FindFirstChild("MaxHealth") or leaderstats:FindFirstChild("MaxHP")
+                        if hs and hs:IsA("NumberValue") then
+                            health = hs.Value
+                            maxHealth = mh and mh.Value or 100
+                        end
+                    end
+                end
+                if health and maxHealth and maxHealth > 0 then
+                    local pct = math.clamp(health / maxHealth, 0, 1)
+                    data.HealthBg.Visible = true
+                    data.HealthBg.Size = Vector2.new(2, height)
+                    data.HealthBg.Position = Vector2.new(boxCenterX - width/2 - 4, boxCenterY - height/2)
+
+                    data.HealthBar.Visible = true
+                    data.HealthBar.Size = Vector2.new(2, height * pct)
+                    data.HealthBar.Position = Vector2.new(boxCenterX - width/2 - 4, boxCenterY + height/2 - height * pct)
+                    data.HealthBar.Color = Color3.new(1 - pct, pct, 0)
+                else
+                    data.HealthBg.Visible = false
+                    data.HealthBar.Visible = false
+                end
+            else
+                if data.HealthBg then data.HealthBg.Visible = false end
+                if data.HealthBar then data.HealthBar.Visible = false end
+            end
+
+            if espSettings.Tracer and data.Tracer then
+                data.Tracer.Visible = true
+                data.Tracer.From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
+                data.Tracer.To = Vector2.new(boxCenterX, boxCenterY + height/2)
+            elseif data.Tracer then
+                data.Tracer.Visible = false
+            end
+        end
+    end)
+end
+
+local function stopESP()
+    if espLoop then
+        espLoop:Disconnect()
+        espLoop = nil
+    end
+    for _, data in pairs(espObjects) do
+        if data.BoxOutline then data.BoxOutline.Visible = false end
+        if data.Box then data.Box.Visible = false end
+        if data.Name then data.Name.Visible = false end
+        if data.Distance then data.Distance.Visible = false end
+        if data.HealthBar then data.HealthBar.Visible = false end
+        if data.HealthBg then data.HealthBg.Visible = false end
+        if data.Tracer then data.Tracer.Visible = false end
+    end
+end
+
+ESPTab:CreateToggle({
+    Name = "Enable ESP (Killer/Survivor)",
+    CurrentValue = false,
+    Callback = function(Value)
+        espEnabled = Value
+        if Value then
+            startESP()
+        else
+            stopESP()
+        end
+    end
+})
+
+ESPTab:CreateToggle({ Name = "Show Box", CurrentValue = espSettings.Box, Callback = function(Value) espSettings.Box = Value end })
+ESPTab:CreateToggle({ Name = "Show Outline", CurrentValue = espSettings.Outline, Callback = function(Value) espSettings.Outline = Value end })
+ESPTab:CreateToggle({ Name = "Show Name", CurrentValue = espSettings.Name, Callback = function(Value) espSettings.Name = Value end })
+ESPTab:CreateToggle({ Name = "Show Distance", CurrentValue = espSettings.Distance, Callback = function(Value) espSettings.Distance = Value end })
+ESPTab:CreateToggle({ Name = "Show Health", CurrentValue = espSettings.Health, Callback = function(Value) espSettings.Health = Value end })
+ESPTab:CreateToggle({ Name = "Show Tracer", CurrentValue = espSettings.Tracer, Callback = function(Value) espSettings.Tracer = Value end })
+ESPTab:CreateSlider({
+    Name = "Max Distance",
+    Range = {100, 2000},
+    Increment = 50,
+    CurrentValue = espSettings.DistanceLimit,
+    Callback = function(Value) espSettings.DistanceLimit = Value end
+})
+
+-- ==============[ TAB 3 : SPIN (PUTARAN TANPA HENTI) ]==============
+local SpinTab = Window:CreateTab("Spin", "star")
+
+local spinEnabled = false
+local spinSpeed = 200
+local spinBodyGyro = nil
+local spinConnection = nil
+
+local function disableAutoRotate(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.AutoRotate = false
+    end
+end
+
+local function enableAutoRotate(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.AutoRotate = true
+    end
+end
+
+local function startSpin()
+    if spinConnection then
+        spinConnection:Disconnect()
+        spinConnection = nil
+    end
+    if spinBodyGyro then
+        spinBodyGyro:Destroy()
+        spinBodyGyro = nil
+    end
+
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local rootPart = char:HumanoidRootPart
+
+    disableAutoRotate(char)
+
+    local bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.MaxTorque = Vector3.new(0, 400000, 0)
+    bodyGyro.P = 10000
+    bodyGyro.CFrame = rootPart.CFrame
+    bodyGyro.Parent = rootPart
+    spinBodyGyro = bodyGyro
+
+    local accumulatedAngle = 0
+
+    spinConnection = runService.RenderStepped:Connect(function(deltaTime)
+        if not spinEnabled then
+            spinConnection:Disconnect()
+            spinConnection = nil
+            if spinBodyGyro then
+                spinBodyGyro:Destroy()
+                spinBodyGyro = nil
+            end
+            enableAutoRotate(char)
+            return
+        end
+        if not player.Character or not rootPart or not rootPart.Parent then
+            spinEnabled = false
+            spinConnection:Disconnect()
+            spinConnection = nil
+            if spinBodyGyro then
+                spinBodyGyro:Destroy()
+                spinBodyGyro = nil
+            end
+            return
+        end
+
+        accumulatedAngle = accumulatedAngle + math.rad(spinSpeed * deltaTime)
+        local newCFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, accumulatedAngle, 0)
+        spinBodyGyro.CFrame = newCFrame
+    end)
+end
+
+local function stopSpin()
+    spinEnabled = false
+    if spinConnection then
+        spinConnection:Disconnect()
+        spinConnection = nil
+    end
+    if spinBodyGyro then
+        spinBodyGyro:Destroy()
+        spinBodyGyro = nil
+    end
+    local char = player.Character
+    if char then
+        enableAutoRotate(char)
+    end
+end
+
+SpinTab:CreateToggle({
+    Name = "Enable Spin (Berputar terus)",
+    CurrentValue = false,
+    Callback = function(Value)
+        spinEnabled = Value
+        if Value then
+            startSpin()
+        else
+            stopSpin()
+        end
+    end
+})
+
+SpinTab:CreateSlider({
+    Name = "Spin Speed (deg/s)",
+    Range = {50, 1000},
+    Increment = 10,
+    CurrentValue = spinSpeed,
+    Callback = function(Value)
+        spinSpeed = Value
+    end
+})
+
+player.CharacterAdded:Connect(function(character)
+    if spinEnabled then
+        stopSpin()
+        task.wait(0.3)
+        if spinEnabled then
+            startSpin()
+        end
+    end
+end)
